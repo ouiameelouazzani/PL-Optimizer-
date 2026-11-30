@@ -76,20 +76,23 @@ if st.button("Résoudre le problème", type="primary"):
     else:
         prob = pulp.LpProblem("Probleme_PL", pulp.LpMinimize)
 
-    x = pulp.LpVariable("x", lowBound=0)
-    y = pulp.LpVariable("y", lowBound=0)
+    x = pulp.LpVariable(name="x", lowBound=0, cat="Continuous")
+    y = pulp.LpVariable(name="y", lowBound=0, cat="Continuous")
 
-    prob += cx * x + cy * y, "Fonction_objective"
+    prob += cx * x + cy * y
 
     for i, (a, b, relation, rhs) in enumerate(contraintes):
+
         expression = a * x + b * y
 
         if relation == "<=":
-            prob += expression <= rhs, f"Contrainte_{i + 1}"
+            prob += expression <= rhs
+
         elif relation == ">=":
-            prob += expression >= rhs, f"Contrainte_{i + 1}"
+            prob += expression >= rhs
+
         else:
-            prob += expression == rhs, f"Contrainte_{i + 1}"
+            prob += expression == rhs
 
     prob.solve(pulp.PULP_CBC_CMD(msg=False))
 
@@ -118,8 +121,10 @@ if st.button("Résoudre le problème", type="primary"):
 
             if relation == "<=":
                 respecte = lhs <= rhs + 1e-6
+
             elif relation == ">=":
                 respecte = lhs >= rhs - 1e-6
+
             else:
                 respecte = abs(lhs - rhs) <= 1e-6
 
@@ -135,16 +140,17 @@ if st.button("Résoudre le problème", type="primary"):
 
         st.subheader("Représentation graphique")
 
-        candidats = [valeur_x, valeur_y, 1.0]
+        candidats = [10.0]
 
         for a, b, relation, rhs in contraintes:
+
             if abs(a) > 1e-9:
                 candidats.append(abs(rhs / a))
 
             if abs(b) > 1e-9:
                 candidats.append(abs(rhs / b))
 
-        limite = max(2, min(max(candidats) * 1.15, 1000))
+        limite = max(10, min(max(candidats) * 1.5, 1000))
 
         X = np.linspace(0, limite, 400)
         Y = np.linspace(0, limite, 400)
@@ -154,12 +160,15 @@ if st.button("Résoudre le problème", type="primary"):
         masque = (XX >= 0) & (YY >= 0)
 
         for a, b, relation, rhs in contraintes:
+
             expression = a * XX + b * YY
 
             if relation == "<=":
                 masque &= expression <= rhs + 1e-9
+
             elif relation == ">=":
                 masque &= expression >= rhs - 1e-9
+
             else:
                 masque &= np.abs(expression - rhs) <= 0.05
 
@@ -198,7 +207,6 @@ if st.button("Résoudre le problème", type="primary"):
             valeur_y,
             color="red",
             s=100,
-            marker="o",
             label="Solution optimale"
         )
 
@@ -220,15 +228,19 @@ if st.button("Résoudre le problème", type="primary"):
         st.pyplot(fig)
 
     elif statut == "Infeasible":
+
         st.error("Le problème ne possède pas de solution admissible.")
 
     elif statut == "Unbounded":
+
         st.warning("Le problème est non borné.")
 
     else:
+
         st.warning("Le problème n'a pas pu être résolu.")
 
 st.sidebar.markdown("---")
+
 st.sidebar.caption(
     "Les variables x et y sont contraintes à être positives ou nulles."
 )
