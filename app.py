@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 st.set_page_config(page_title="PL-Optimizer", layout="wide")
 
 st.title("PL-Optimizer")
-st.subheader("Résolution graphique et numérique d'un problème de programmation linéaire")
+st.subheader("Résolution graphique et numérique d'un problème de programmation linéaire à deux variables")
 
 st.write(
     "Cette application permet de résoudre un problème de programmation "
@@ -76,33 +76,35 @@ if st.button("Résoudre le problème", type="primary"):
     else:
         prob = pulp.LpProblem("Probleme_PL", pulp.LpMinimize)
 
-    x = pulp.LpVariable("x", lowBound=0)
-    y = pulp.LpVariable("y", lowBound=0)
+    x = prob.add_variable("x", lowBound=0)
+    y = prob.add_variable("y", lowBound=0)
 
     prob += cx * x + cy * y, "Fonction_objective"
 
     for i, (a, b, relation, rhs) in enumerate(contraintes):
+
         expression = a * x + b * y
 
         if relation == "<=":
             prob += expression <= rhs, f"Contrainte_{i + 1}"
+
         elif relation == ">=":
             prob += expression >= rhs, f"Contrainte_{i + 1}"
+
         else:
             prob += expression == rhs, f"Contrainte_{i + 1}"
 
-    prob.solve()
-
-    statut = pulp.LpStatus[prob.status]
+    stats = prob.solve()
 
     st.subheader("Résultat de la résolution")
-    st.write(f"Statut : **{statut}**")
 
-    if statut == "Optimal":
+    st.write(f"Statut : **{stats.status_str}**")
 
-        valeur_x = pulp.value(x)
-        valeur_y = pulp.value(y)
-        valeur_z = pulp.value(prob.objective)
+    if stats.has_solution:
+
+        valeur_x = x.varValue
+        valeur_y = y.varValue
+        valeur_z = cx * valeur_x + cy * valeur_y
 
         col1, col2, col3 = st.columns(3)
 
@@ -118,48 +120,54 @@ if st.button("Résoudre le problème", type="primary"):
 
             if relation == "<=":
                 respecte = lhs <= rhs + 1e-6
+
             elif relation == ">=":
                 respecte = lhs >= rhs - 1e-6
+
             else:
                 respecte = abs(lhs - rhs) <= 1e-6
 
-            resultat = "Respectée" if respecte else "Non respectée"
+            resultat_txt = "Respectée" if respecte else "Non respectée"
 
             st.write(
                 f"Contrainte {i + 1} : "
-                f"{a}x + {b}y {relation} {rhs} "
-                f"| Valeur obtenue : {lhs:.4f} "
-                f"| {resultat}"
+                f"{a}x + {b}y {relation} {rhs} | "
+                f"Valeur obtenue : {lhs:.4f} | {resultat_txt}"
             )
 
-        st.write(f"Fonction objective : Z = {cx}x + {cy}y")
+        st.write(f"Fonction objectif : Z = {cx}x + {cy}y")
 
         st.subheader("Représentation graphique")
 
         candidats = [10.0]
 
         for a, b, relation, rhs in contraintes:
+
             if abs(a) > 1e-9:
                 candidats.append(abs(rhs / a))
+
             if abs(b) > 1e-9:
                 candidats.append(abs(rhs / b))
 
-        limite = min(max(candidats) * 1.5 + 2, 1000)
-        limite = max(limite, 10)
+        limite = max(10, min(max(candidats) * 1.5 + 2, 1000))
 
         X = np.linspace(0, limite, 400)
         Y = np.linspace(0, limite, 400)
+
         XX, YY = np.meshgrid(X, Y)
 
         masque = (XX >= 0) & (YY >= 0)
 
         for a, b, relation, rhs in contraintes:
+
             expression = a * XX + b * YY
 
             if relation == "<=":
                 masque &= expression <= rhs + 1e-9
+
             elif relation == ">=":
                 masque &= expression >= rhs - 1e-9
+
             else:
                 masque &= np.abs(expression - rhs) <= 0.05
 
@@ -168,6 +176,7 @@ if st.button("Résoudre le problème", type="primary"):
         for i, (a, b, relation, rhs) in enumerate(contraintes):
 
             if abs(b) > 1e-9:
+
                 Y_line = (rhs - a * X) / b
 
                 ax.plot(
@@ -177,6 +186,7 @@ if st.button("Résoudre le problème", type="primary"):
                 )
 
             elif abs(a) > 1e-9:
+
                 X_line = rhs / a
 
                 ax.axvline(
@@ -185,6 +195,7 @@ if st.button("Résoudre le problème", type="primary"):
                 )
 
         if np.any(masque):
+
             ax.contourf(
                 XX,
                 YY,
@@ -198,7 +209,6 @@ if st.button("Résoudre le problème", type="primary"):
             valeur_y,
             color="red",
             s=100,
-            marker="o",
             label="Solution optimale"
         )
 
@@ -219,31 +229,10 @@ if st.button("Résoudre le problème", type="primary"):
 
         st.pyplot(fig)
 
-    elif statut == "Infeasible":
-        st.error(
-            "Le problème ne possède pas de solution admissible. "
-            "Les contraintes sont incompatibles."
-        )
-
-    elif statut == "Unbounded":
-        st.warning(
-            "Le problème est non borné : "
-            "la fonction objective peut augmenter ou diminuer sans limite."
-        )
-
     else:
-        st.warning(
-            "Le problème n'a pas pu être résolu. "
-            "Vérifiez les données saisies."
-        )
+        st.error("Aucune solution optimale n'a été trouvée.")
 
 st.sidebar.markdown("---")
 st.sidebar.caption(
     "Les variables x et y sont contraintes à être positives ou nulles."
 )
-
-
-
-   
-
-        
