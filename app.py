@@ -76,35 +76,33 @@ if st.button("Résoudre le problème", type="primary"):
     else:
         prob = pulp.LpProblem("Probleme_PL", pulp.LpMinimize)
 
-    x = prob.add_variable("x", lowBound=0)
-    y = prob.add_variable("y", lowBound=0)
+    x = pulp.LpVariable("x", lowBound=0)
+    y = pulp.LpVariable("y", lowBound=0)
 
     prob += cx * x + cy * y, "Fonction_objective"
 
     for i, (a, b, relation, rhs) in enumerate(contraintes):
-
         expression = a * x + b * y
 
         if relation == "<=":
             prob += expression <= rhs, f"Contrainte_{i + 1}"
-
         elif relation == ">=":
             prob += expression >= rhs, f"Contrainte_{i + 1}"
-
         else:
             prob += expression == rhs, f"Contrainte_{i + 1}"
 
-    stats = prob.solve()
+    prob.solve(pulp.PULP_CBC_CMD(msg=False))
+
+    statut = pulp.LpStatus[prob.status]
 
     st.subheader("Résultat de la résolution")
+    st.write(f"Statut : **{statut}**")
 
-    st.write(f"Statut : **{stats.status_str}**")
+    if statut == "Optimal":
 
-    if stats.has_solution:
-
-        valeur_x = x.varValue
-        valeur_y = y.varValue
-        valeur_z = cx * valeur_x + cy * valeur_y
+        valeur_x = pulp.value(x)
+        valeur_y = pulp.value(y)
+        valeur_z = pulp.value(prob.objective)
 
         col1, col2, col3 = st.columns(3)
 
@@ -120,10 +118,8 @@ if st.button("Résoudre le problème", type="primary"):
 
             if relation == "<=":
                 respecte = lhs <= rhs + 1e-6
-
             elif relation == ">=":
                 respecte = lhs >= rhs - 1e-6
-
             else:
                 respecte = abs(lhs - rhs) <= 1e-6
 
@@ -141,15 +137,14 @@ if st.button("Résoudre le problème", type="primary"):
 
         candidats = [valeur_x, valeur_y, 1.0]
 
-for a, b, relation, rhs in contraintes:
+        for a, b, relation, rhs in contraintes:
+            if abs(a) > 1e-9:
+                candidats.append(abs(rhs / a))
 
-    if abs(a) > 1e-9:
-        candidats.append(abs(rhs / a))
+            if abs(b) > 1e-9:
+                candidats.append(abs(rhs / b))
 
-    if abs(b) > 1e-9:
-        candidats.append(abs(rhs / b))
-
-limite = max(2, min(max(candidats) * 1.15, 1000))
+        limite = max(2, min(max(candidats) * 1.15, 1000))
 
         X = np.linspace(0, limite, 400)
         Y = np.linspace(0, limite, 400)
@@ -159,15 +154,12 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
         masque = (XX >= 0) & (YY >= 0)
 
         for a, b, relation, rhs in contraintes:
-
             expression = a * XX + b * YY
 
             if relation == "<=":
                 masque &= expression <= rhs + 1e-9
-
             elif relation == ">=":
                 masque &= expression >= rhs - 1e-9
-
             else:
                 masque &= np.abs(expression - rhs) <= 0.05
 
@@ -176,7 +168,6 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
         for i, (a, b, relation, rhs) in enumerate(contraintes):
 
             if abs(b) > 1e-9:
-
                 Y_line = (rhs - a * X) / b
 
                 ax.plot(
@@ -186,7 +177,6 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
                 )
 
             elif abs(a) > 1e-9:
-
                 X_line = rhs / a
 
                 ax.axvline(
@@ -195,7 +185,6 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
                 )
 
         if np.any(masque):
-
             ax.contourf(
                 XX,
                 YY,
@@ -209,6 +198,7 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
             valeur_y,
             color="red",
             s=100,
+            marker="o",
             label="Solution optimale"
         )
 
@@ -229,8 +219,14 @@ limite = max(2, min(max(candidats) * 1.15, 1000))
 
         st.pyplot(fig)
 
+    elif statut == "Infeasible":
+        st.error("Le problème ne possède pas de solution admissible.")
+
+    elif statut == "Unbounded":
+        st.warning("Le problème est non borné.")
+
     else:
-        st.error("Aucune solution optimale n'a été trouvée.")
+        st.warning("Le problème n'a pas pu être résolu.")
 
 st.sidebar.markdown("---")
 st.sidebar.caption(
