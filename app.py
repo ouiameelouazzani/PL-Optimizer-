@@ -139,17 +139,17 @@ if st.button("Résoudre le problème", type="primary"):
 
         st.subheader("Représentation graphique")
 
-        candidats = [10.0]
+        candidats = [valeur_x, valeur_y, 1.0]
 
-        for a, b, relation, rhs in contraintes:
+for a, b, relation, rhs in contraintes:
 
-            if abs(a) > 1e-9:
-                candidats.append(abs(rhs / a))
+    if abs(a) > 1e-9:
+        candidats.append(abs(rhs / a))
 
-            if abs(b) > 1e-9:
-                candidats.append(abs(rhs / b))
+    if abs(b) > 1e-9:
+        candidats.append(abs(rhs / b))
 
-        limite = max(10, min(max(candidats) * 1.5 + 2, 1000))
+limite = max(2, min(max(candidats) * 1.15, 1000))
 
         X = np.linspace(0, limite, 400)
         Y = np.linspace(0, limite, 400)
